@@ -40,9 +40,30 @@
     padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--dim);word-break:break-all}
   .hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.5}
   a{color:var(--accent)}
+  /* Password gate */
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:1000}
+  #gate .box{background:var(--card);border:1px solid var(--stroke);border-radius:14px;padding:28px;width:340px;max-width:90vw}
+  #gate h2{margin:0 0 4px;font-size:20px}
+  #gate p{margin:0 0 16px;color:var(--dim);font-size:13px}
+  #gate .gerr{color:var(--danger);font-size:13px;margin-top:10px;min-height:18px}
+  #app{display:none}
 </style>
 </head>
 <body>
+<div id="gate">
+  <div class="box">
+    <h2>🔒 Locked</h2>
+    <p>Enter the password to manage your server list.</p>
+    <input id="gatePw" type="password" placeholder="Password" autofocus
+      onkeydown="if(event.key==='Enter')unlock()" />
+    <div class="actions">
+      <button class="btn" onclick="unlock()">Unlock</button>
+    </div>
+    <div id="gateErr" class="gerr"></div>
+  </div>
+</div>
+
+<div id="app">
 <div class="wrap">
   <h1>Yassine Stalker — Server List</h1>
   <div class="sub">Add or remove portals. Saved straight to your private Gist.</div>
@@ -106,9 +127,42 @@
     </div>
   </div>
 </div>
+</div>
 
 <script>
-  // Prefilled with the Gist created for you.
+  // --- Password gate (client-side; obfuscation, not real security) ---------
+  // SHA-256 of the password; the plaintext is never stored in this file.
+  const PW_HASH = "a36be5e0ad91cd8900e2547ac7d09654029c89138e6df2bf72a5a9218f5fe2bb";
+
+  async function sha256Hex(s){
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
+  }
+
+  async function unlock(){
+    const pw = document.getElementById("gatePw").value;
+    const err = document.getElementById("gateErr");
+    if(!pw){ err.textContent = "Enter the password."; return; }
+    const h = await sha256Hex(pw);
+    if(h === PW_HASH){
+      sessionStorage.setItem("ys_unlocked", "1");
+      reveal();
+    } else {
+      err.textContent = "Wrong password.";
+      document.getElementById("gatePw").value = "";
+    }
+  }
+
+  function reveal(){
+    document.getElementById("gate").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    init();
+  }
+
+  // Stay unlocked for this browser tab/session.
+  if(sessionStorage.getItem("ys_unlocked") === "1"){ reveal(); }
+
+  // --- Prefilled with the Gist created for you. ---------------------------
   const DEFAULT_GIST = "b966553baa8ff31709e6be392214e43c";
   const FILE = "servers.json";
 
@@ -225,8 +279,6 @@
 
   function esc(s){ return String(s).replace(/[&<>"']/g, c => (
     {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
-
-  init();
 </script>
 </body>
 </html>
